@@ -12,7 +12,7 @@ import (
 
 var Delimiter = "/"
 
-type Mailbox struct {
+type MoveMailbox struct {
 	Subscribed bool
 
 	Id   int32
@@ -21,11 +21,11 @@ type Mailbox struct {
 	user *User
 }
 
-func (mbox *Mailbox) Name() string {
+func (mbox *MoveMailbox) Name() string {
 	return mbox.name
 }
 
-func (mbox *Mailbox) Info() (*imap.MailboxInfo, error) {
+func (mbox *MoveMailbox) Info() (*imap.MailboxInfo, error) {
 	info := &imap.MailboxInfo{
 		Delimiter: Delimiter,
 		Name:      mbox.name,
@@ -33,7 +33,7 @@ func (mbox *Mailbox) Info() (*imap.MailboxInfo, error) {
 	return info, nil
 }
 
-func (mbox *Mailbox) uidMax() uint32 {
+func (mbox *MoveMailbox) uidMax() uint32 {
 	var uid uint32
 	err := db.QueryRow("SELECT IFNULL(MAX(id), 0)+1 FROM messages WHERE user = ?", mbox.user.id).Scan(&uid)
 	if err != nil {
@@ -46,7 +46,7 @@ func (mbox *Mailbox) uidMax() uint32 {
 	return uid
 }
 
-func (mbox *Mailbox) uidNext() uint32 {
+func (mbox *MoveMailbox) uidNext() uint32 {
 	var uid uint32
 	err := db.QueryRow("SELECT IFNULL(MAX(message), 0)+1 FROM mappings WHERE mailbox = ?", mbox.Id).Scan(&uid)
 	if err != nil {
@@ -59,7 +59,7 @@ func (mbox *Mailbox) uidNext() uint32 {
 	return uid
 }
 
-func (mbox *Mailbox) flags() []string {
+func (mbox *MoveMailbox) flags() []string {
 	flagsMap := make(map[string]bool)
 	/*
 		for _, msg := range mbox.Messages {
@@ -77,7 +77,7 @@ func (mbox *Mailbox) flags() []string {
 	return flags
 }
 
-func (mbox *Mailbox) messageCount() uint32 {
+func (mbox *MoveMailbox) messageCount() uint32 {
 	var count uint32
 	err := db.QueryRow("SELECT count(*) FROM mappings WHERE mailbox = ?", mbox.Id).Scan(&count)
 	if err != nil {
@@ -88,7 +88,7 @@ func (mbox *Mailbox) messageCount() uint32 {
 	return count
 }
 
-func (mbox *Mailbox) Status(items []imap.StatusItem) (*imap.MailboxStatus, error) {
+func (mbox *MoveMailbox) Status(items []imap.StatusItem) (*imap.MailboxStatus, error) {
 	mbox.user.IndexNew()
 	status := imap.NewMailboxStatus(mbox.name, items)
 	status.Flags = mbox.flags()
@@ -112,16 +112,16 @@ func (mbox *Mailbox) Status(items []imap.StatusItem) (*imap.MailboxStatus, error
 	return status, nil
 }
 
-func (mbox *Mailbox) SetSubscribed(subscribed bool) error {
+func (mbox *MoveMailbox) SetSubscribed(subscribed bool) error {
 	mbox.Subscribed = subscribed
 	return nil
 }
 
-func (mbox *Mailbox) Check() error {
+func (mbox *MoveMailbox) Check() error {
 	return nil
 }
 
-func (mbox *Mailbox) seqSetToList(seqSet *imap.SeqSet) []uint32 {
+func (mbox *MoveMailbox) seqSetToList(seqSet *imap.SeqSet) []uint32 {
 	seqList := make([]uint32, 0)
 	maxuid := mbox.uidMax()
 	var muid uint32
@@ -133,7 +133,7 @@ func (mbox *Mailbox) seqSetToList(seqSet *imap.SeqSet) []uint32 {
 	return seqList
 }
 
-func (mbox *Mailbox) ListMessages(uid bool, seqSet *imap.SeqSet, items []imap.FetchItem, ch chan<- *imap.Message) error {
+func (mbox *MoveMailbox) ListMessages(uid bool, seqSet *imap.SeqSet, items []imap.FetchItem, ch chan<- *imap.Message) error {
 	DoLog("ListMessages %s %s %s", uid, seqSet.String(), items)
 	defer close(ch)
 
@@ -166,7 +166,7 @@ func (mbox *Mailbox) ListMessages(uid bool, seqSet *imap.SeqSet, items []imap.Fe
 	return nil
 }
 
-func (mbox *Mailbox) SearchMessages(uid bool, c *imap.SearchCriteria) ([]uint32, error) {
+func (mbox *MoveMailbox) SearchMessages(uid bool, c *imap.SearchCriteria) ([]uint32, error) {
 	var ids []uint32
 	var id uint32
 
@@ -220,7 +220,7 @@ func (mbox *Mailbox) SearchMessages(uid bool, c *imap.SearchCriteria) ([]uint32,
 	return ids, nil
 }
 
-func (mbox *Mailbox) CreateMessage(flags []string, date time.Time, body imap.Literal) error {
+func (mbox *MoveMailbox) CreateMessage(flags []string, date time.Time, body imap.Literal) error {
 	if date.IsZero() {
 		date = time.Now()
 	}
@@ -244,7 +244,7 @@ func (mbox *Mailbox) CreateMessage(flags []string, date time.Time, body imap.Lit
 	return nil
 }
 
-func (mbox *Mailbox) UpdateMessagesFlags(uid bool, seqset *imap.SeqSet, op imap.FlagsOp, flags []string) error {
+func (mbox *MoveMailbox) UpdateMessagesFlags(uid bool, seqset *imap.SeqSet, op imap.FlagsOp, flags []string) error {
 	DoLog("updating flags: %v %v", seqset, flags)
 	messages := make(chan *imap.Message)
 	go func() {
@@ -296,7 +296,65 @@ func (mbox *Mailbox) UpdateMessagesFlags(uid bool, seqset *imap.SeqSet, op imap.
 	return nil
 }
 
-func (mbox *Mailbox) CopyMessages(uid bool, seqSet *imap.SeqSet, destName string) error {
+func (mbox *MoveMailbox) MoveMessages(uid bool, seqSet *imap.SeqSet, destName string) error {
+	dest, err := mbox.user.GetMailboxNative(destName)
+	if err != nil {
+		DoLog(err.Error())
+		return err
+	}
+
+	if !uid {
+		return errors.New("Not implemented")
+	}
+
+	DoLog("move messages %d", seqSet)
+
+	var muid uint32
+	maxuid := mbox.uidMax()
+
+	for muid = 1; muid < maxuid; muid++ {
+		if !seqSet.Contains(muid) {
+			continue
+		}
+		DoLog("moving muid %d", muid)
+
+		m, err := GetMessage(muid)
+		if err != nil {
+			DoLog("get message by id %d %s", muid, err.Error())
+			continue
+		}
+
+		tx, err := db.Begin()
+		if err != nil {
+			DoLog(err.Error())
+			return err
+		}
+
+		_, err = tx.Exec("INSERT INTO mappings (user, mailbox, message) VALUES (?, ?, ?)", mbox.user.id, dest.Id, m.Uid)
+		if err != nil {
+			DoLog(err.Error())
+			return err
+		}
+
+		_, err = tx.Exec("DELETE FROM mappings WHERE user=? AND mailbox=? and message=?", mbox.user.id, mbox.Id, m.Uid)
+		if err != nil {
+			DoLog(err.Error())
+			return err
+		}
+
+		err = tx.Commit()
+		if err != nil {
+			DoLog(err.Error())
+			return err
+		}
+
+		DoLog("moved muid %d", muid)
+	}
+
+	return nil
+}
+
+func (mbox *MoveMailbox) CopyMessages(uid bool, seqSet *imap.SeqSet, destName string) error {
 	dest, err := mbox.user.GetMailboxNative(destName)
 	if err != nil {
 		DoLog(err.Error())
@@ -336,7 +394,7 @@ func (mbox *Mailbox) CopyMessages(uid bool, seqSet *imap.SeqSet, destName string
 	return nil
 }
 
-func (mbox *Mailbox) Expunge() error {
+func (mbox *MoveMailbox) Expunge() error {
 	//Not needed, we are deleting on flag set
 	return nil
 }

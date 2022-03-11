@@ -22,7 +22,7 @@ func (u *User) Username() string {
 	return u.username
 }
 
-func (u *User) ListMailboxesNative(subscribed bool) (mailboxes []*Mailbox, err error) {
+func (u *User) ListMailboxesNative(subscribed bool) (mailboxes []*MoveMailbox, err error) {
 	// Execute the query
 	results, err := db.Query("SELECT id,name,subscribed FROM mailboxes WHERE user = ?", 1)
 	defer results.Close()
@@ -32,7 +32,7 @@ func (u *User) ListMailboxesNative(subscribed bool) (mailboxes []*Mailbox, err e
 	}
 
 	for results.Next() {
-		mailbox := &Mailbox{
+		mailbox := &MoveMailbox{
 			Path: u.path + "cur/",
 			user: u,
 		}
@@ -65,7 +65,7 @@ func (u *User) ListMailboxes(subscribed bool) (mailboxes []backend.Mailbox, err 
 	return
 }
 
-func (u *User) GetMailboxNative(name string) (mailbox *Mailbox, err error) {
+func (u *User) GetMailboxNative(name string) (mailbox *MoveMailbox, err error) {
 	mailboxes, err := u.ListMailboxesNative(false)
 	if err != nil {
 		DoLog(err.Error())
@@ -85,7 +85,7 @@ func (u *User) GetMailbox(name string) (mailbox backend.Mailbox, err error) {
 	return u.GetMailboxNative(name)
 }
 
-func (u *User) CreateMailboxNative(name string, dynamic bool) (mailbox *Mailbox, err error) {
+func (u *User) CreateMailboxNative(name string, dynamic bool) (mailbox *MoveMailbox, err error) {
 	if name == "reindex" {
 		go u.ReIndexMailbox()
 		return nil, err
