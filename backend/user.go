@@ -314,7 +314,9 @@ func (u *User) IndexMessage(path string, length int64) error {
 
 	_, skipInbox := skipInboxList[orig_to];
 
-	if !is_list && !skipInbox {
+	_, skipListEnv := os.LookupEnv("SKIP_LIST")
+
+	if !(skipListEnv && is_list) && !skipInbox {
 		all.CopyMessages(true, seqSet, "INBOX")
 	}
 
