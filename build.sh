@@ -1,3 +1,3 @@
 #!/bin/bash -e
-podman build -t danielkucera/imap-tags .
-podman push danielkucera/imap-tags
+podman build -t ghcr.io/danielkucera/imap-tags .
+podman push ghcr.io/danielkucera/imap-tags
