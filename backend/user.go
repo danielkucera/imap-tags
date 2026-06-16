@@ -96,6 +96,7 @@ func (u *User) CreateMailboxNative(name string, dynamic bool) (mailbox *MoveMail
 		return
 	}
 
+	// TODO: fix default for path
 	_, err = db.Exec("INSERT INTO mailboxes (name, user, subscribed, dynamic) VALUES (?, ?, ?, ?)", name, u.id, 1, dynamic)
 	// if there is an error inserting, handle it
 	if err != nil {
