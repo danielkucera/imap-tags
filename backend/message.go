@@ -7,6 +7,7 @@ import (
 	"io/ioutil"
 	"net/mail"
 	"path/filepath"
+	//"regexp"
 	"strings"
 	"time"
 	"os"
@@ -94,10 +95,15 @@ func (m *Message) Body() []byte {
 		return nil
 	}
 
-	DoLog("body len: %d", len(body))
+	//re := regexp.MustCompile(`([^\r]?)\n`)
+	//m.Content = re.ReplaceAll(body, []byte("$1\r\n"))
+	m.Content = body
 
-	m.Content = bytes.ReplaceAll(body, []byte("\n"), []byte("\r\n"))
-	//DoLog(string(m.Content))
+	if len(os.Getenv("DEBUG_CONTENT")) > 0 {
+		DoLog(string(m.Content))
+	}
+
+	DoLog("body path: %s, len: %d, replace len: %d", path, len(body), len(m.Content))
 
 	return m.Content
 }
