@@ -221,9 +221,13 @@ func (mbox *MoveMailbox) SearchMessages(uid bool, c *imap.SearchCriteria) ([]uin
 }
 
 func (mbox *MoveMailbox) CreateMessage(flags []string, date time.Time, body imap.Literal) error {
+	directory := "/home/danman/Maildir/new/"
+
 	if date.IsZero() {
 		date = time.Now()
 	}
+
+	filename := fmt.Sprintf("%s%d", directory, date.UnixMilli())
 
 	b, err := ioutil.ReadAll(body)
 	if err != nil {
@@ -231,15 +235,13 @@ func (mbox *MoveMailbox) CreateMessage(flags []string, date time.Time, body imap
 		return err
 	}
 
-	msg := &Message{
-		Uid:     mbox.uidNext(),
-		Date:    date,
-		Size:    uint32(len(b)),
-		Flags:   flags,
-		Content: b,
+	err = os.WriteFile(filename, b, 0666)
+	if err != nil {
+		DoLog(err.Error())
+		return err
 	}
 
-	DoLog("new msg %s", msg)
+	DoLog("new msg %s", filename)
 
 	return nil
 }
