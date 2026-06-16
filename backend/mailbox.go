@@ -1,9 +1,11 @@
 package backend
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"io/ioutil"
+	"os"
 	"strings"
 	"time"
 
@@ -166,6 +168,29 @@ func (mbox *MoveMailbox) ListMessages(uid bool, seqSet *imap.SeqSet, items []ima
 	return nil
 }
 
+func getFromCrit(c *imap.SearchCriteria) (string) {
+	DoLog("%v\n", c)
+
+	vals , ok := c.Header["Subject"]
+	if ok {
+		return vals[0]
+	}
+
+	if c.Or != nil {
+		val := getFromCrit(c.Or[0][0])
+		if val != "" {
+			return val
+		}
+
+		val = getFromCrit(c.Or[0][1])
+		if val != "" {
+			return val
+		}
+	}
+
+	return ""
+}
+
 func (mbox *MoveMailbox) SearchMessages(uid bool, c *imap.SearchCriteria) ([]uint32, error) {
 	var ids []uint32
 	var id uint32
@@ -185,6 +210,10 @@ func (mbox *MoveMailbox) SearchMessages(uid bool, c *imap.SearchCriteria) ([]uin
 		return nil, err
 	}
 
+	text := getFromCrit(c)
+
+	DoLog(text)
+
 	for results.Next() {
 		// for each row, scan the result into our tag composite object
 		err = results.Scan(&id)
@@ -197,6 +226,11 @@ func (mbox *MoveMailbox) SearchMessages(uid bool, c *imap.SearchCriteria) ([]uin
 			DoLog(err.Error())
 			return ids, err
 		}
+
+		if text != "" && !bytes.Contains(msg.Body(), []byte(text)) {
+			continue
+		}
+
 		/*
 			    TODO: do matching
 			    https://github.com/emersion/go-imap/blob/5a03a09eba6d2942e2903c4abd6435155d0b996b/backend/backendutil/search.go#L71
