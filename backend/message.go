@@ -133,11 +133,17 @@ func (m *Message) Fetch(seqNum uint32, items []imap.FetchItem) (*imap.Message, e
 		case imap.FetchEnvelope:
 			hdr, _, _ := m.headerAndBody()
 			fetched.Envelope, _ = backendutil.FetchEnvelope(hdr)
-		case imap.FetchBody, imap.FetchBodyStructure:
+		case imap.FetchBody, imap.FetchBodyStructure: {
 			hdr, body, _ := m.headerAndBody()
-			fetched.BodyStructure, _ = backendutil.FetchBodyStructure(hdr, body, item == imap.FetchBodyStructure)
-			fetched.BodyStructure.Size = 1 //workaround until size parser implementation
-			//log.Printf("bodystruct %v+ - err: %s", fetched.BodyStructure, err)
+			bs, err := backendutil.FetchBodyStructure(hdr, body, item == imap.FetchBodyStructure)
+			if err != nil || bs == nil {
+				DoLog("fetchbodystructure err: %e, hdr: %s, body: %s", err, hdr, body)
+			} else {
+				fetched.BodyStructure = bs
+				//fetched.BodyStructure.Size = 1 //workaround until size parser implementation
+			}
+			DoLog("bodystruct %+v - err: %s", fetched.BodyStructure, err)
+		}
 		case imap.FetchFlags:
 			fetched.Flags = m.Flags
 		case imap.FetchInternalDate:
