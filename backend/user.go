@@ -286,22 +286,20 @@ func (u *User) IndexMessage(path string, length int64) error {
 	orig_to = strings.ToLower(orig_to)
 
 	is_list := len(mp.Header.Get("List-Id")) > 0
+	seqSet, _ := imap.ParseSeqSet(fmt.Sprintf("%d:%d", m.Uid, m.Uid))
 
 	all, err := u.CreateMailboxNative("ALL", true)
 	if err != nil {
 		DoLog(err.Error())
 		return err
 	}
+	all.CopyMessages(true, seqSet, "ALL")
 
 	_, err = u.CreateMailboxNative(orig_to, true)
 	if err != nil {
 		DoLog(err.Error())
 		return err
 	}
-
-	seqSet, _ := imap.ParseSeqSet(fmt.Sprintf("%d:%d", m.Uid, m.Uid))
-
-	all.CopyMessages(true, seqSet, "ALL")
 	all.CopyMessages(true, seqSet, orig_to)
 
 	skipInboxList := map[string]bool {}
